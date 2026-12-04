@@ -151,14 +151,14 @@ dependencies = [
 
 [[package]]
 name = "typed_hexdump_core"
-version = "0.1.1"
+version = "0.1.0"
 dependencies = [
  "bytemuck",
 ]
 
 [[package]]
 name = "typed_hexdump_derive"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
