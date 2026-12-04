@@ -1,10 +1,12 @@
-use proc_macro::TokenStream;
+use proc_macro::{TokenStream};
+use proc_macro2::{Ident, Span};
+use proc_macro_crate::{FoundCrate, crate_name};
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, Type};
 
 mod check_attr;
 
-#[proc_macro_derive(HexDump)]
+#[proc_macro_derive(TypedHexDump)]
 pub fn hex_dump_derive_macro(input: TokenStream) -> TokenStream{
     
     let ast: DeriveInput = syn::parse(input).unwrap();
@@ -17,6 +19,15 @@ pub fn hex_dump_derive_macro(input: TokenStream) -> TokenStream{
 
 fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream>{
     
+    let core_path = match crate_name("typed_hexdump") {
+        Ok(FoundCrate::Itself) => quote!(crate::typed_hexdump_core),
+        Ok(FoundCrate::Name(name)) => {
+            let ident = Ident::new(&name, Span::call_site());
+            quote!(::#ident::typed_hexdump_core)
+        }
+        Err(_) => quote!(::typed_hexdump_core),
+    };
+
     check_attr::check_c_packed(input)?;
 
 
@@ -50,16 +61,16 @@ fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
             };
 
             let struct_type = match primitive_type.as_str() {
-                "u8"  => { size = 1; quote! { ::typed_hexdump_core::struct_type::StructType::U8 }} ,
-                "u16" => { size = 2; quote! { ::typed_hexdump_core::struct_type::StructType::U16 }},
-                "u32" => { size = 4; quote! { ::typed_hexdump_core::struct_type::StructType::U32 }},
-                "u64" => { size = 8; quote! { ::typed_hexdump_core::struct_type::StructType::U64 }},
-                "i8"  => { size = 1; quote! { ::typed_hexdump_core::struct_type::StructType::I8 }},
-                "i16" => { size = 2; quote! { ::typed_hexdump_core::struct_type::StructType::I16 }},
-                "i32" => { size = 4; quote! { ::typed_hexdump_core::struct_type::StructType::I32 }},
-                "i64" => { size = 8; quote! { ::typed_hexdump_core::struct_type::StructType::I64 }},
-                "f32" => { size = 4; quote! { ::typed_hexdump_core::struct_type::StructType::F32 }},
-                "f64" => { size = 8; quote! { ::typed_hexdump_core::struct_type::StructType::F64 }},
+                "u8"  => { size = 1; quote! { #core_path::struct_type::StructType::U8 }} ,
+                "u16" => { size = 2; quote! { #core_path::struct_type::StructType::U16 }},
+                "u32" => { size = 4; quote! { #core_path::struct_type::StructType::U32 }},
+                "u64" => { size = 8; quote! { #core_path::struct_type::StructType::U64 }},
+                "i8"  => { size = 1; quote! { #core_path::struct_type::StructType::I8 }},
+                "i16" => { size = 2; quote! { #core_path::struct_type::StructType::I16 }},
+                "i32" => { size = 4; quote! { #core_path::struct_type::StructType::I32 }},
+                "i64" => { size = 8; quote! { #core_path::struct_type::StructType::I64 }},
+                "f32" => { size = 4; quote! { #core_path::struct_type::StructType::F32 }},
+                "f64" => { size = 8; quote! { #core_path::struct_type::StructType::F64 }},
                 _ => return Err(syn::Error::new_spanned(ty, "unsupported field type")),
             };
 
@@ -79,7 +90,7 @@ fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
     let name = &input.ident;
     Ok(quote! {
         impl ::typed_hexdump::hex_dump_trait::HexDump for #name{
-            const FIELDS: &'static [::typed_hexdump_core::hex_dump_field_info::FieldInfo] = &[
+            const FIELDS: &'static [#core_path::hex_dump_field_info::FieldInfo] = &[
                 #(#entries),*
             ];
             const SELF_SIZE: usize = #self_size;
