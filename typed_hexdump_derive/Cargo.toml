@@ -1,6 +1,6 @@
 [package]
 name = "typed_hexdump_derive"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 description = "Derive macro for typed-hexdump"
@@ -11,6 +11,7 @@ typed_hexdump_core = { path = "../typed_hexdump_core/", version = "0.1.0" }
 quote = "1.0"
 syn = { version = "2.0", features = ["extra-traits"] }
 proc-macro2 = "1.0"
+proc-macro-crate = "3.5.0"
 
 [lib]
 proc-macro = true
