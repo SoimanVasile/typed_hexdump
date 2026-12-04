@@ -19,14 +19,15 @@ pub fn hex_dump_derive_macro(input: TokenStream) -> TokenStream{
 
 fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream>{
     
-    let core_path = match crate_name("typed_hexdump") {
-        Ok(FoundCrate::Itself) => quote!(crate::typed_hexdump_core),
+    let typed_hexdump_path = match crate_name("typed-hexdump") {
+        Ok(FoundCrate::Itself) => quote!(crate),
         Ok(FoundCrate::Name(name)) => {
             let ident = Ident::new(&name, Span::call_site());
-            quote!(::#ident::typed_hexdump_core)
+            quote!(::#ident)
         }
-        Err(_) => quote!(::typed_hexdump_core),
+        Err(_) => quote!(::typed_hexdump),
     };
+    let core_path = quote!(#typed_hexdump_path::typed_hexdump_core);
 
     check_attr::check_c_packed(input)?;
 
@@ -89,7 +90,7 @@ fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
 
     let name = &input.ident;
     Ok(quote! {
-        impl ::typed_hexdump::hex_dump_trait::HexDump for #name{
+        impl #typed_hexdump_path::hex_dump_trait::HexDump for #name{
             const FIELDS: &'static [#core_path::hex_dump_field_info::FieldInfo] = &[
                 #(#entries),*
             ];
