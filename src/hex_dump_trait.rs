@@ -13,12 +13,11 @@ pub trait HexDump{
     const LINE: &'static str = "-----------------------------------------------------------";
     const SELF_SIZE: usize;
 
-    fn hex_dump(bytes: &[u8], row: usize, decode_type: DecodeType) -> Result<String, HexDumpError>{ 
+    fn hex_dump(bytes: &[u8],  decode_type: DecodeType) -> Result<String, HexDumpError>{ 
         let mut out = String::new();
         writeln!(out, "{}", Self::LINE)?;
         
-        for (index, f) in Self::FIELDS.iter().enumerate(){
-            write!(out, "Row: {:>6}   ", row + index )?;
+        for f in Self::FIELDS.iter(){
             let slice = &bytes[f.offset .. f.offset + f.type_field.get_size() as usize];
             let nr = f.type_field.decode(slice, decode_type);
             for i in 0..f.type_field.get_size(){ 
@@ -26,7 +25,7 @@ pub trait HexDump{
                 write!(out, "{b:02x} ")?;
             }
 
-            write!(out, " | {}: {}", f.name, nr)?;
+            write!(out, "{} | {}: {}", " ".repeat((8-f.type_field.get_size()) * 3 + 2), f.name, nr)?;
             write!(out, "\n")?;
         }
 
@@ -40,7 +39,8 @@ pub trait HexDump{
 
         for i in 0..parse_struct.counter{
             let slice = &mmap[i as usize * Self::SELF_SIZE .. (i+1) as usize * Self::SELF_SIZE];
-            if let Ok(s) = Self::hex_dump(slice, i as usize * Self::FIELDS.len(), parse_struct.decode_type){
+            println!("Row: {}  ", i);
+            if let Ok(s) = Self::hex_dump(slice, parse_struct.decode_type){
                 println!("{}", s);
             } else {
                 println!("Error at {} row", i);
