@@ -78,7 +78,7 @@ fn impl_hex_dump_macro(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
             self_size += size;
             
             Ok(quote! {
-                ::typed_hexdump_core::hex_dump_field_info::FieldInfo {
+                #core_path::hex_dump_field_info::FieldInfo {
                     name: stringify!(#ident),
                     type_field: #struct_type,
                     offset: #offset - #size,
