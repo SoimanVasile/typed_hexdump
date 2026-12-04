@@ -1,21 +1,21 @@
 extern crate typed_hexdump;
 
-use typed_hexdump::hex_dump_trait::HexDump;
 use typed_hexdump::parse_options::ParseOptions;
+use typed_hexdump::HexDump;
 use typed_hexdump_core::struct_type::DecodeType;
-use typed_hexdump_derive::HexDump;
+use typed_hexdump::TypedHexDump;
 use std::io::Write;
 use std::path::PathBuf;
 use tempfile::NamedTempFile;
 
-#[derive(HexDump)]
+#[derive(TypedHexDump)]
 #[repr(C, packed)]
 struct Test {
     magic: u32,
     pub number: u16,
 }
 
-#[derive(HexDump)]
+#[derive(TypedHexDump)]
 #[repr(C, packed)]
 struct AllPrimitives {
     f_u8: u8,
@@ -35,13 +35,13 @@ fn test_macro_basic() {
     let bytes: Vec<u8> = vec![1, 0, 0, 0, 4, 0];
 
     let out = r#"-----------------------------------------------------------
-Row:      0   01 00 00 00  | magic: 1
-Row:      1   04 00  | number: 4
+01 00 00 00                | magic: 1
+04 00                      | number: 4
 -----------------------------------------------------------
 "#;
     assert_eq!(
         out,
-        Test::hex_dump(&bytes, 0, DecodeType::LittleEndian).unwrap()
+        Test::hex_dump(&bytes, DecodeType::LittleEndian).unwrap()
     );
 }
 
@@ -63,9 +63,8 @@ fn test_macro_all_primitives() {
     bytes.extend_from_slice(&1.5f32.to_le_bytes()); // f32
     bytes.extend_from_slice(&3.14159f64.to_le_bytes()); // f64
 
-    let output = AllPrimitives::hex_dump(&bytes, 10, DecodeType::LittleEndian).unwrap();
+    let output = AllPrimitives::hex_dump(&bytes, DecodeType::LittleEndian).unwrap();
 
-    assert!(output.contains("Row:     10"));
     assert!(output.contains("f_u8: 66"));
     assert!(output.contains("f_u16: 1000"));
     assert!(output.contains("f_u32: 100000"));
@@ -82,21 +81,22 @@ fn test_macro_all_primitives() {
 fn test_endianness_formatting() {
     let bytes: Vec<u8> = vec![0x12, 0x34, 0x56, 0x78, 0x01, 0x02];
 
-    let le_out = Test::hex_dump(&bytes, 0, DecodeType::LittleEndian).unwrap();
-    assert!(le_out.contains("12 34 56 78  | magic: 2018915346"));
-    assert!(le_out.contains("01 02  | number: 513"));
+    let le_out = Test::hex_dump(&bytes, DecodeType::LittleEndian).unwrap();
+    assert!(le_out.contains("12 34 56 78                | magic: 2018915346"));
+    assert!(le_out.contains("01 02                      | number: 513"));
 
-    let be_out = Test::hex_dump(&bytes, 0, DecodeType::BigEndian).unwrap();
-    assert!(be_out.contains("12 34 56 78  | magic: 305419896"));
-    assert!(be_out.contains("01 02  | number: 258"));
+    let be_out = Test::hex_dump(&bytes, DecodeType::BigEndian).unwrap();
+    assert!(be_out.contains("12 34 56 78                | magic: 305419896"));
+    assert!(be_out.contains("01 02                      | number: 258"));
 }
 
 #[test]
-fn test_row_offset_index() {
+fn test_field_lines_have_no_record_number() {
     let bytes: Vec<u8> = vec![1, 0, 0, 0, 4, 0];
-    let out = Test::hex_dump(&bytes, 42, DecodeType::LittleEndian).unwrap();
-    assert!(out.contains("Row:     42   01 00 00 00  | magic: 1"));
-    assert!(out.contains("Row:     43   04 00  | number: 4"));
+    let out = Test::hex_dump(&bytes, DecodeType::LittleEndian).unwrap();
+    assert!(out.contains("01 00 00 00                | magic: 1"));
+    assert!(out.contains("04 00                      | number: 4"));
+    assert!(!out.contains("Row:"));
 }
 
 #[test]
@@ -112,6 +112,28 @@ fn test_parse_options_builder() {
     assert_eq!(parsed.counter(), 5);
     assert_eq!(parsed.offset(), 16);
     assert_eq!(parsed.length(), 64);
+    assert_eq!(parsed.path(), &path);
+}
+
+#[test]
+fn test_parse_options_defaults() {
+    let path = PathBuf::from("/tmp/input.bin");
+    let parsed = ParseOptions::create(path.clone()).parse().unwrap();
+
+    assert_eq!(parsed.path(), &path);
+    assert_eq!(parsed.offset(), 0);
+    assert_eq!(parsed.length(), u64::MAX);
+    assert_eq!(parsed.counter(), 1);
+}
+
+#[test]
+fn test_derived_field_layout() {
+    assert_eq!(Test::SELF_SIZE, 6);
+    assert_eq!(Test::FIELDS.len(), 2);
+    assert_eq!(Test::FIELDS[0].name, "magic");
+    assert_eq!(Test::FIELDS[0].offset, 0);
+    assert_eq!(Test::FIELDS[1].name, "number");
+    assert_eq!(Test::FIELDS[1].offset, 4);
 }
 
 #[test]
@@ -132,7 +154,29 @@ fn test_parse_file_with_tempfile() {
         .parse()
         .unwrap();
 
-    // Verify calling parse_file executes without panic
+    // The file contains two complete records and should be parsed without panic.
+    Test::parse_file(parse_opts);
+}
+
+#[test]
+fn test_parse_file_respects_offset_and_record_count() {
+    let mut temp = NamedTempFile::new().unwrap();
+    let bytes = [
+        0xff, 0xff, // prefix to skip
+        3, 0, 0, 0, 9, 0, // first record
+        5, 0, 0, 0, 7, 0, // second record
+    ];
+    temp.write_all(&bytes).unwrap();
+    temp.flush().unwrap();
+
+    let parse_opts = ParseOptions::create(temp.path().to_path_buf())
+        .offset(2)
+        .length(12)
+        .counter(2)
+        .decode_type(DecodeType::LittleEndian)
+        .parse()
+        .unwrap();
+
     Test::parse_file(parse_opts);
 }
 
