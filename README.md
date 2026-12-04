@@ -6,7 +6,7 @@ Unlike standard hex dump utilities that dump flat bytes, `typed-hexdump` formats
 
 ## Features
 
-- **Schema-driven hex dumps**: Derive `HexDump` on any `#[repr(C, packed)]` struct.
+- **Schema-driven hex dumps**: Derive `TypedHexDump` on any `#[repr(C, packed)]` struct.
 - **Typed value decoding**: Supports primitive types (`u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`, `f32`, `f64`).
 - **Configurable endianness**: Decode using `LittleEndian`, `BigEndian`, or `NativeEndian`.
 - **Memory-mapped file parsing**: Parse binary records directly from disk using fast memory mapping (`mmap`).
@@ -23,9 +23,9 @@ typed-hexdump = "0.1.0"
 ## Quick Start
 
 ```rust
-use typed_hexdump::{HexDump, DecodeType};
+use typed_hexdump::{TypedHexDump, DecodeType};
 
-#[derive(HexDump)]
+#[derive(TypedHexDump)]
 #[repr(C, packed)]
 struct PacketHeader {
     magic: u32,
@@ -55,9 +55,9 @@ You can stream records directly from files:
 
 ```rust
 use std::path::PathBuf;
-use typed_hexdump::{HexDump, ParseOptions, DecodeType};
+use typed_hexdump::{TypedHexDump, ParseOptions, DecodeType};
 
-#[derive(HexDump)]
+#[derive(TypedHexDump)]
 #[repr(C, packed)]
 struct Record {
     id: u32,
